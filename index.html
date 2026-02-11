@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Logic Gate Master - MH Academy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: white;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        /* --- Circuit Board Styles --- */
+        .circuit-board {
+            background-image: radial-gradient(#1e293b 1px, transparent 1px);
+            background-size: 20px 20px;
+            position: relative;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.5);
+        }
+
+        /* Wires (SVG Lines) */
+        .wire {
+            transition: stroke 0.3s ease;
+            stroke-width: 4;
+            stroke-linecap: round;
+        }
+        .wire-off { stroke: #ef4444; opacity: 0.3; } /* Red/Dim */
+        .wire-on { stroke: #22c55e; filter: drop-shadow(0 0 5px #22c55e); opacity: 1; } /* Green/Glow */
+
+        /* Draggable Gates */
+        .gate-box {
+            cursor: grab;
+            transition: transform 0.2s;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+        }
+        .gate-box:active { cursor: grabbing; transform: scale(0.95); }
+
+        /* Drop Zone */
+        .drop-zone {
+            border: 2px dashed #64748b;
+            background: rgba(30, 41, 59, 0.5);
+            transition: all 0.3s;
+        }
+        .drop-zone.highlight {
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.2);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.3);
+        }
+
+        /* Bulb */
+        .bulb {
+            transition: all 0.3s;
+            fill: #475569; /* Off state */
+        }
+        .bulb.on {
+            fill: #facc15; /* Yellow */
+            filter: drop-shadow(0 0 20px #facc15);
+        }
+
+        /* Switches */
+        .switch {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .switch-on { fill: #22c55e; }
+        .switch-off { fill: #ef4444; }
+
+    </style>
+</head>
+<body class="h-screen flex flex-col md:flex-row" oncontextmenu="return false;">
+
+    <aside class="w-full md:w-1/4 bg-gray-900 border-b md:border-r border-gray-700 flex flex-col z-10 shadow-xl">
+        <div class="p-4 border-b border-gray-800">
+            <h1 class="text-xl font-bold text-blue-400">লজিক গেট মাস্টার</h1>
+            <p class="text-xs text-gray-400">মিশন: <span id="level-display" class="text-white font-bold">লেভেল ১</span></p>
+        </div>
+
+        <div class="p-4 bg-gray-800 m-2 rounded border-l-4 border-blue-500">
+            <h3 class="text-xs text-gray-400 uppercase tracking-widest mb-1">মিশন অবজেক্টিভ</h3>
+            <p id="mission-text" class="text-sm text-gray-200">সুইচ ১ অফ থাকলে বাতি জ্বলবে।</p>
+        </div>
+
+        <div class="flex-grow p-4 overflow-y-auto">
+            <h3 class="text-xs text-gray-500 uppercase mb-3 text-center">গেটস (টেনে নিন)</h3>
+            <div class="grid grid-cols-3 gap-2">
+                <div class="gate-box bg-slate-800 p-1 rounded border border-slate-700 flex flex-col items-center" draggable="true" data-type="AND">
+                    <svg width="40" height="30" viewBox="0 0 40 30" class="pointer-events-none">
+                        <path d="M5,5 V25 A15,15 0 0 0 5,5 Z M5,5 L20,5 A10,10 0 0 1 20,25 L5,25 Z" fill="#3b82f6" stroke="none"/>
+                        <text x="10" y="20" fill="white" font-size="10" font-weight="bold">AND</text>
+                    </svg>
+                </div>
+                <div class="gate-box bg-slate-800 p-1 rounded border border-slate-700 flex flex-col items-center" draggable="true" data-type="OR">
+                    <svg width="40" height="30" viewBox="0 0 40 30" class="pointer-events-none">
+                        <path d="M5,5 Q15,15 5,25 Q25,25 35,15 Q25,5 5,5 Z" fill="#a855f7" stroke="none"/>
+                        <text x="12" y="20" fill="white" font-size="10" font-weight="bold">OR</text>
+                    </svg>
+                </div>
+                <div class="gate-box bg-slate-800 p-1 rounded border border-slate-700 flex flex-col items-center" draggable="true" data-type="NOT">
+                    <svg width="40" height="30" viewBox="0 0 40 30" class="pointer-events-none">
+                        <path d="M5,5 L30,15 L5,25 Z" fill="#ef4444" stroke="none"/>
+                        <circle cx="33" cy="15" r="3" fill="#ef4444" />
+                        <text x="8" y="19" fill="white" font-size="8" font-weight="bold">NOT</text>
+                    </svg>
+                </div>
+            </div>
+            
+            <div class="mt-8 text-center">
+                <button onclick="checkWin()" id="check-btn" class="bg-green-600 hover:bg-green-500 text-white px-6 py-2 rounded-full text-sm font-bold shadow-lg transform transition active:scale-95 hidden">
+                    টেস্ট সার্কিট
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <main class="w-full md:w-3/4 bg-gray-900 relative circuit-board flex items-center justify-center overflow-hidden">
+        
+        <svg id="circuit-svg" class="absolute inset-0 w-full h-full pointer-events-none z-0">
+            </svg>
+
+        <div id="board-layer" class="relative z-10 w-full max-w-lg h-[400px] flex items-center justify-between px-8">
+            
+            <div class="flex flex-col gap-16" id="inputs-container">
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-xs text-gray-500">A</span>
+                    <div class="w-12 h-12 rounded bg-gray-800 border border-gray-600 flex items-center justify-center cursor-pointer shadow-lg hover:border-gray-400" onclick="toggleSwitch(0)">
+                        <div id="sw-0" class="w-8 h-8 rounded-full bg-red-500 shadow-inner"></div>
+                    </div>
+                    <span id="val-0" class="text-xs font-mono text-red-400">0</span>
+                </div>
+                <div class="flex flex-col items-center gap-1" id="input-b-wrapper">
+                    <span class="text-xs text-gray-500">B</span>
+                    <div class="w-12 h-12 rounded bg-gray-800 border border-gray-600 flex items-center justify-center cursor-pointer shadow-lg hover:border-gray-400" onclick="toggleSwitch(1)">
+                        <div id="sw-1" class="w-8 h-8 rounded-full bg-red-500 shadow-inner"></div>
+                    </div>
+                    <span id="val-1" class="text-xs font-mono text-red-400">0</span>
+                </div>
+            </div>
+
+            <div id="gate-slot" class="drop-zone w-24 h-24 rounded-lg flex items-center justify-center relative">
+                <span class="text-xs text-gray-500 pointer-events-none">Drop Gate</span>
+                </div>
+
+            <div class="flex flex-col items-center gap-2">
+                <svg width="60" height="80" viewBox="0 0 60 80">
+                    <path d="M20,10 L40,10 L40,30 L20,30 Z" fill="#334155" /> <circle cx="30" cy="50" r="20" class="bulb" id="bulb-output" /> <path d="M25,70 L35,70" stroke="#64748b" stroke-width="4" />
+                </svg>
+                <span class="text-xs text-gray-500">OUTPUT (Q)</span>
+            </div>
+
+        </div>
+
+        <div id="success-modal" class="absolute inset-0 bg-black/80 hidden items-center justify-center z-50">
+            <div class="bg-gray-800 p-8 rounded-xl text-center border border-green-500 shadow-2xl transform transition scale-100">
+                <h2 class="text-3xl font-bold text-green-400 mb-2">সার্কিট কমপ্লিট!</h2>
+                <p class="text-gray-300 mb-6">লজিক সঠিক হয়েছে।</p>
+                <button onclick="nextLevel()" class="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded font-bold">পরবর্তী লেভেল</button>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // --- 1. Game Configuration ---
+        const levels = [
+            {
+                id: 1,
+                title: "ইনভার্টার (Inverter)",
+                brief: "ইনপুট A যদি 0 হয়, তবে বাতি জ্বলবে। ইনপুট A যদি 1 হয়, তবে বাতি নিভে যাবে।",
+                inputs: 1,
+                correctGate: "NOT"
+            },
+            {
+                id: 2,
+                title: "AND গেট লজিক",
+                brief: "বাতি তখনই জ্বলবে যখন ইনপুট A এবং ইনপুট B উভয়ই ১ (On) হবে।",
+                inputs: 2,
+                correctGate: "AND"
+            },
+            {
+                id: 3,
+                title: "OR গেট লজিক",
+                brief: "যেকোনো একটি ইনপুট ১ (On) হলেই বাতি জ্বলে উঠবে।",
+                inputs: 2,
+                correctGate: "OR"
+            }
+        ];
+
+        let currentLevelIdx = 0;
+        let switchStates = [0, 0]; // A, B
+        let placedGateType = null;
+        let wires = []; // Stores SVG line references
+
+        // --- 2. Initialization ---
+        function initLevel(idx) {
+            const level = levels[idx];
+            document.getElementById('level-display').innerText = `লেভেল ${level.id}: ${level.title}`;
+            document.getElementById('mission-text').innerText = level.brief;
+            
+            // Reset States
+            switchStates = [0, 0];
+            placedGateType = null;
+            document.getElementById('gate-slot').innerHTML = '<span class="text-xs text-gray-500 pointer-events-none">Drop Gate</span>';
+            document.getElementById('success-modal').style.display = 'none';
+            document.getElementById('check-btn').classList.add('hidden');
+            
+            // Setup Inputs UI
+            updateSwitchUI();
+            
+            const inputBWrapper = document.getElementById('input-b-wrapper');
+            if (level.inputs === 1) {
+                inputBWrapper.style.opacity = '0';
+                inputBWrapper.style.pointerEvents = 'none';
+            } else {
+                inputBWrapper.style.opacity = '1';
+                inputBWrapper.style.pointerEvents = 'auto';
+            }
+
+            drawWires(level.inputs);
+            simulateCircuit(); // Initial run
+        }
+
+        // --- 3. Graphics (SVG Wires) ---
+        function drawWires(inputCount) {
+            const svg = document.getElementById('circuit-svg');
+            svg.innerHTML = ''; // Clear old wires
+            wires = []; // Reset references
+
+            const boardRect = document.getElementById('board-layer').getBoundingClientRect();
+            const slotRect = document.getElementById('gate-slot').getBoundingClientRect();
+            const bulbRect = document.getElementById('bulb-output').getBoundingClientRect();
+            
+            // Helper to get relative coords
+            const getRel = (rect, side) => {
+                const parent = svg.getBoundingClientRect();
+                if(side === 'left') return { x: rect.left - parent.left, y: rect.top - parent.top + rect.height/2 };
+                if(side === 'right') return { x: rect.right - parent.left, y: rect.top - parent.top + rect.height/2 };
+                if(side === 'center') return { x: rect.left + rect.width/2 - parent.left, y: rect.top + rect.height/2 - parent.top };
+            };
+
+            const slotLeft = getRel(slotRect, 'left');
+            const slotRight = getRel(slotRect, 'right');
+
+            // Wire 1: Input A -> Gate
+            const sw0Rect = document.getElementById('sw-0').parentElement.getBoundingClientRect();
+            const p1 = getRel(sw0Rect, 'right');
+            createWire(p1.x, p1.y, slotLeft.x, slotLeft.y, 'input-0');
+
+            // Wire 2: Input B -> Gate (If exists)
+            if (inputCount === 2) {
+                const sw1Rect = document.getElementById('sw-1').parentElement.getBoundingClientRect();
+                const p2 = getRel(sw1Rect, 'right');
+                createWire(p2.x, p2.y, slotLeft.x, slotLeft.y, 'input-1');
+            }
+
+            // Wire 3: Gate -> Bulb
+            const bulbPos = getRel(bulbRect, 'center');
+            // Adjust to connect to left side of bulb assembly logic
+            createWire(slotRight.x, slotRight.y, bulbPos.x - 30, slotRight.y, 'output'); // Straight line out
+        }
+
+        function createWire(x1, y1, x2, y2, id) {
+            const svg = document.getElementById('circuit-svg');
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            
+            // Bezier curve for smooth wires
+            const cp1x = x1 + (x2 - x1) / 2;
+            const d = `M${x1},${y1} C${cp1x},${y1} ${cp1x},${y2} ${x2},${y2}`;
+            
+            line.setAttribute('d', d);
+            line.setAttribute('class', 'wire wire-off');
+            line.setAttribute('id', `wire-${id}`);
+            svg.appendChild(line);
+        }
+
+        // --- 4. Logic Simulation ---
+        function toggleSwitch(idx) {
+            switchStates[idx] = switchStates[idx] === 0 ? 1 : 0;
+            updateSwitchUI();
+            simulateCircuit();
+        }
+
+        function updateSwitchUI() {
+            for(let i=0; i<2; i++) {
+                const el = document.getElementById(`sw-${i}`);
+                const txt = document.getElementById(`val-${i}`);
+                if (switchStates[i] === 1) {
+                    el.classList.remove('bg-red-500');
+                    el.classList.add('bg-green-500');
+                    txt.innerText = '1';
+                    txt.classList.replace('text-red-400', 'text-green-400');
+                } else {
+                    el.classList.remove('bg-green-500');
+                    el.classList.add('bg-red-500');
+                    txt.innerText = '0';
+                    txt.classList.replace('text-green-400', 'text-red-400');
+                }
+            }
+        }
+
+        function simulateCircuit() {
+            // 1. Update Input Wires
+            updateWireColor('wire-input-0', switchStates[0]);
+            if(levels[currentLevelIdx].inputs === 2) {
+                updateWireColor('wire-input-1', switchStates[1]);
+            }
+
+            // 2. Logic Evaluation
+            let output = 0;
+            
+            if (placedGateType) {
+                const a = switchStates[0];
+                const b = switchStates[1];
+
+                if (placedGateType === 'AND') output = (a && b) ? 1 : 0;
+                else if (placedGateType === 'OR') output = (a || b) ? 1 : 0;
+                else if (placedGateType === 'NOT') output = (!a) ? 1 : 0; // Only considers Input A
+            }
+
+            // 3. Update Output Wire & Bulb
+            updateWireColor('wire-output', output);
+            const bulb = document.getElementById('bulb-output');
+            if (output === 1) {
+                bulb.classList.add('on');
+            } else {
+                bulb.classList.remove('on');
+            }
+
+            // Show check button if gate is placed
+            if (placedGateType) {
+                document.getElementById('check-btn').classList.remove('hidden');
+            }
+        }
+
+        function updateWireColor(id, state) {
+            const wire = document.getElementById(id);
+            if(wire) {
+                if (state === 1) {
+                    wire.classList.remove('wire-off');
+                    wire.classList.add('wire-on');
+                } else {
+                    wire.classList.remove('wire-on');
+                    wire.classList.add('wire-off');
+                }
+            }
+        }
+
+        function checkWin() {
+            const currentLevel = levels[currentLevelIdx];
+            if (placedGateType === currentLevel.correctGate) {
+                // Double check logical scenarios? 
+                // For simplicity, if the correct gate is placed, user wins.
+                // But ideally, user should test the switches.
+                document.getElementById('success-modal').style.display = 'flex';
+            } else {
+                alert("ভুল গেট! লজিকটি আবার চিন্তা করুন।");
+                // Reset gate
+                document.getElementById('gate-slot').innerHTML = '<span class="text-xs text-gray-500 pointer-events-none">Drop Gate</span>';
+                placedGateType = null;
+                simulateCircuit();
+            }
+        }
+
+        function nextLevel() {
+            currentLevelIdx++;
+            if (currentLevelIdx < levels.length) {
+                initLevel(currentLevelIdx);
+            } else {
+                alert("অভিনন্দন! আপনি সব লেভেল শেষ করেছেন।");
+                currentLevelIdx = 0;
+                initLevel(0);
+            }
+        }
+
+        // --- 5. Drag & Drop Logic (Desktop + Touch) ---
+        
+        const draggables = document.querySelectorAll('.gate-box');
+        const dropZone = document.getElementById('gate-slot');
+
+        draggables.forEach(draggable => {
+            draggable.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('type', draggable.dataset.type);
+                // Also store the SVG content to render later
+                e.dataTransfer.setData('html', draggable.innerHTML);
+            });
+            
+            // Touch Support (Basic implementation)
+            draggable.addEventListener('touchstart', (e) => {
+                // Mobile simple tap-to-select interaction could be better, 
+                // but let's try a simple "Tap gate -> Tap slot" logic for mobile
+                selectedGateForMobile = {
+                    type: draggable.dataset.type,
+                    html: draggable.innerHTML
+                };
+                // Highlight slot to show where to tap
+                dropZone.classList.add('highlight');
+            });
+        });
+
+        let selectedGateForMobile = null;
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('highlight');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('highlight');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('highlight');
+            const type = e.dataTransfer.getData('type');
+            const html = e.dataTransfer.getData('html');
+            placeGate(type, html);
+        });
+
+        // Mobile Tap on Dropzone
+        dropZone.addEventListener('click', () => {
+            if (selectedGateForMobile) {
+                placeGate(selectedGateForMobile.type, selectedGateForMobile.html);
+                dropZone.classList.remove('highlight');
+                selectedGateForMobile = null;
+            }
+        });
+
+        function placeGate(type, html) {
+            placedGateType = type;
+            dropZone.innerHTML = html;
+            // Add remove button? For now, just replace.
+            
+            // Adjust SVG size inside slot
+            const svg = dropZone.querySelector('svg');
+            svg.setAttribute('width', '80');
+            svg.setAttribute('height', '60');
+            
+            simulateCircuit();
+        }
+
+        // Window Resize fix for wires
+        window.addEventListener('resize', () => {
+            drawWires(levels[currentLevelIdx].inputs);
+            simulateCircuit();
+        });
+
+        // Start
+        setTimeout(() => initLevel(0), 100); // Delay slightly for DOM layout
+
+    </script>
+</body>
+</html>
